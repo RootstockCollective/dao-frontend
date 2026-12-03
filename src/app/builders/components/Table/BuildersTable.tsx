@@ -42,11 +42,13 @@ interface PagedFilter {
   filterOption: BuilderFilterOptionId
   pageOptions: { start: number; end: number }
   sort: Sort<ColumnId>
+  allocations: Record<Address, bigint>
 }
 const usePagedFilteredBuildersRewards = ({
   filterOption,
   pageOptions,
   sort,
+  allocations,
 }: PagedFilter): {
   data: { pagedRewards: BuilderRewardsSummary[]; totalRewards: number }
   isLoading: boolean
@@ -73,7 +75,8 @@ const usePagedFilteredBuildersRewards = ({
   const data = useMemo(() => {
     const { columnId, direction } = sort
 
-    const filtered = allBuilders.filter(builderFilterMap[filterOption])
+    const filterFn = builderFilterMap[filterOption]
+    const filtered = allBuilders.filter(builder => filterFn(builder, allocations[builder.address] ?? 0n))
 
     // Comparator map
     const comparators: Partial<
@@ -136,7 +139,7 @@ const usePagedFilteredBuildersRewards = ({
     const pagedRewards = sorted.slice(pageOptions.start, pageOptions.end)
 
     return { pagedRewards, totalRewards } as const
-  }, [allBuilders, filterOption, pageOptions, sort])
+  }, [allBuilders, filterOption, pageOptions, sort, allocations])
 
   return { data, isLoading, error }
 }
@@ -209,19 +212,19 @@ export const BuildersTable = ({ filterOption }: { filterOption: BuilderFilterOpt
     }
   }
 
+  const {
+    initialState: { allocations },
+    state: { isContextLoading },
+  } = useContext(AllocationsContext)
+
   const pageOptions = useMemo(() => ({ start: 0, end: pageEnd }), [pageEnd])
   const {
     data: { pagedRewards: buildersRewardsData, totalRewards },
     isLoading,
     error,
-  } = usePagedFilteredBuildersRewards({ filterOption, pageOptions, sort })
+  } = usePagedFilteredBuildersRewards({ filterOption, pageOptions, sort, allocations })
 
   const { prices } = usePricesContext()
-
-  const {
-    initialState: { allocations },
-    state: { isContextLoading },
-  } = useContext(AllocationsContext)
 
   useEffect(() => {
     dispatch({

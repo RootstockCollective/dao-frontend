@@ -1,5 +1,6 @@
-import { ReactElement, useMemo, useState } from 'react'
+import { ReactElement, useContext, useMemo, useState } from 'react'
 
+import { AllocationsContext } from '@/app/collective-rewards/allocations/context/AllocationsContext'
 import { CycleContextProvider } from '@/app/collective-rewards/metrics'
 import { useGetBuilders } from '@/app/collective-rewards/user'
 import { ActionsContainer } from '@/components/containers'
@@ -60,15 +61,19 @@ const BuildersTableContainer = (): ReactElement => {
   const { data: buildersData } = useGetBuilders()
   const builders = Object.values(buildersData ?? {})
 
+  const {
+    initialState: { allocations },
+  } = useContext(AllocationsContext)
+
   // Filter out options that have no builders
   const availableOptions = useMemo(() => {
     // TODO: we could count the builders by filter option first
     return builderFilterOptions.filter(option => {
       if (option.id === 'all') return true // Always include 'all' option
-      const builderCount = builders.filter(builderFilterMap[option.id]).length
-      return builderCount > 0
+      const filterFn = builderFilterMap[option.id]
+      return builders.some(builder => filterFn(builder, allocations[builder.address] ?? 0n))
     })
-  }, [builders])
+  }, [builders, allocations])
 
   const handleFilterChange = (filterOption: BuilderFilterOptionId) => {
     setFilterOption(filterOption)
