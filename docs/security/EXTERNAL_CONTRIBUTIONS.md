@@ -20,6 +20,8 @@ These controls complement the checks that already run in this repository: CodeQL
 
 Workflow: `.github/workflows/pr-security-checks.yml`. Trigger: `pull_request`. It runs for internal and external pull requests with a read-only token and no secrets.
 
+These checks give contributors early feedback on their own change. They run the workflow file, the scripts and the path policy as they are in the pull request, so a pull request that changes those files changes what the checks do. Their result is not evidence for the merge decision. That decision rests on the security validation, which takes its tooling from outside the pull request.
+
 | Job | What it does | Result |
 |---|---|---|
 | `policy` | Classifies the changed files against the path policy and checks the target branch | Fails if a fork pull request targets a branch other than `develop` or changes a `forbidden` path. `review_required` paths are listed in the job summary |
@@ -64,19 +66,21 @@ Each check writes a fragment whose first line is `STATUS: pass|warn|fail`. `asse
 
 ### Project Semgrep rules
 
-`.github/semgrep/dapp-security.yml` contains rules specific to this application. They cover token approvals, wallet and chain requests, message signing, dynamic code loading, HTML rendering, process execution, URL schemes, contract address literals and environment variable exposure. Rules of severity `ERROR` block the pull request in both workflows. Rules of severity `WARNING` appear in the security validation report for the maintainer to confirm.
+`.github/semgrep/dapp-security.yml` contains rules specific to this application. They cover token approvals, wallet and chain requests, message signing, dynamic code loading, HTML rendering, process execution, URL schemes, contract address literals and environment variable exposure. Rules of severity `ERROR` give a `fail` in the security validation and fail the `semgrep` job of the automatic checks. Rules of severity `WARNING` appear in the security validation report for the maintainer to confirm.
 
 ## Maintainer procedure
 
 1. An external pull request arrives against `develop`. Read the description and decide whether the change is wanted.
-2. Wait for the automatic checks. If `policy` fails, ask the author to remove the changes to `forbidden` paths.
-3. Review the diff. The summary of the `policy` job lists the `review_required` paths that changed.
-4. Go to Actions > Security validation > Run workflow and enter the pull request number.
-5. Read the report comment. Confirm each `warn` item against the pull request description. Ask the author to fix every `fail` item.
-6. Merge when the report for the latest commit has no `fail` items. After a new push, repeat from step 3.
+2. Review the diff.
+3. Go to Actions > Security validation > Run workflow and enter the pull request number.
+4. Read the report comment. Its path policy section lists the `forbidden` and `review_required` paths that changed. Confirm each `warn` item against the pull request description. Ask the author to fix every `fail` item.
+5. Merge when the report for the latest commit has no `fail` items. After a new push, repeat from step 2.
+
+Base every step on the security validation report. The automatic checks and their job summaries are feedback for the contributor and do not replace it.
 
 ## Maintenance
 
 - New project rules go in `.github/semgrep/dapp-security.yml`. Validate them with `semgrep --validate --config .github/semgrep/`.
+- Do not add the jobs of `pr-security-checks.yml` (`policy`, `lockfile`, `secrets`, `workflows`, `semgrep`) as required status checks.
 - Actions are pinned by commit SHA (updated by Dependabot). Semgrep and zizmor are pinned by version in the workflow `env`.
 - New checks go in `analyze` and follow its rules: tools are installed before the pull request checkout, no package manager runs with the pull request as working directory, and manifests and workflows are read from git objects, not from the working tree. `resolve` sets the pending status; only `report` writes the result.
