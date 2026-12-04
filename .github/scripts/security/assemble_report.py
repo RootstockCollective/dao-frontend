@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--dir", required=True)
     ap.add_argument("--digest", action="store_true", help="print the digest of the fragments and exit")
     ap.add_argument("--sha", default="")
+    ap.add_argument("--tooling", default="", help="commit the scripts and rules were taken from")
     ap.add_argument("--run-url", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--analyze-result", default="")
@@ -59,7 +60,7 @@ def main():
     parts = [
         MARKER,
         f"## Security validation: {ICON[verdict]} **{verdict.upper()}**",
-        f"Commit {code(args.sha, 64)} · [workflow run]({args.run_url})",
+        f"Commit {code(args.sha, 64)}" + (f" · tooling {code(args.tooling[:12], 12)}" if args.tooling else "") + f" · [workflow run]({args.run_url})",
         "",
     ]
     if trusted:

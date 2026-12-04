@@ -48,7 +48,7 @@ Workflow: `.github/workflows/security-validation.yml`.
 | `analyze` | `contents: read` | Installs the tools, then checks out the pull request as data and runs the checks listed below. It publishes a digest of its results |
 | `report` | `pull-requests: write`, `statuses: write` | Verifies the digest, assembles the results, sets the final status and posts the comment. It does not check out pull request code |
 
-`analyze` verifies that the checked-out commit matches the commit recorded by `resolve`. It takes the scripts, the path policy and the Semgrep rules from the base branch, installs its tools before the pull request is on disk, and keeps everything outside the pull request checkout. If `analyze` does not finish, or the results that `report` receives do not match the digest, the verdict is `fail`.
+`resolve` stops the run when a pull request from a fork targets a branch other than `develop`. `analyze` verifies that the checked-out commit matches the commit recorded by `resolve`. When a maintainer dispatches the workflow, `analyze` and `report` take the scripts, the path policy and the Semgrep rules from the same commit as the workflow file, which is the branch selected in Run workflow; on automatic runs they take them from the base branch. `analyze` installs its tools before the pull request is on disk and keeps everything outside the pull request checkout. The report names the commit the tooling came from. If `analyze` does not finish, or the results that `report` receives do not match the digest, the verdict is `fail`.
 
 ### Checks
 
@@ -72,7 +72,7 @@ Each check writes a fragment whose first line is `STATUS: pass|warn|fail`. `asse
 
 1. An external pull request arrives against `develop`. Read the description and decide whether the change is wanted.
 2. Review the diff.
-3. Go to Actions > Security validation > Run workflow and enter the pull request number.
+3. Go to Actions > Security validation > Run workflow, leave the branch selector on the default branch, and enter the pull request number.
 4. Read the report comment. Its path policy section lists the `forbidden` and `review_required` paths that changed. Confirm each `warn` item against the pull request description. Ask the author to fix every `fail` item.
 5. Merge when the report for the latest commit has no `fail` items. After a new push, repeat from step 2.
 
@@ -81,6 +81,7 @@ Base every step on the security validation report. The automatic checks and thei
 ## Maintenance
 
 - New project rules go in `.github/semgrep/dapp-security.yml`. Validate them with `semgrep --validate --config .github/semgrep/`.
+- The branch that pull requests from forks target is set in two places that change together: `FORK_BASE_BRANCH` in `security-validation.yml` and `ALLOWED_BASE_FOR_FORKS` in `check_paths.py`.
 - Do not add the jobs of `pr-security-checks.yml` (`policy`, `lockfile`, `secrets`, `workflows`, `semgrep`) as required status checks.
 - Actions are pinned by commit SHA (updated by Dependabot). Semgrep and zizmor are pinned by version in the workflow `env`.
 - New checks go in `analyze` and follow its rules: tools are installed before the pull request checkout, no package manager runs with the pull request as working directory, and manifests and workflows are read from git objects, not from the working tree. `resolve` sets the pending status; only `report` writes the result.

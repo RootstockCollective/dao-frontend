@@ -26,6 +26,7 @@ env:
   SEMGREP_VERSION: '1.184.0'
   ZIZMOR_VERSION: '1.30.1'
   STATUS_CONTEXT: security-validation
+  FORK_BASE_BRANCH: develop
 
 jobs:
   resolve:
@@ -77,6 +78,12 @@ jobs:
               core.setFailed(`PR #${pr.number} is ${pr.state}; only open PRs are validated.`);
               return;
             }
+            if (isFork && pr.base.ref !== process.env.FORK_BASE_BRANCH) {
+              core.setFailed(
+                `PR #${pr.number} comes from a fork and targets '${pr.base.ref}'. ` +
+                `Pull requests from forks must target '${process.env.FORK_BASE_BRANCH}'.`);
+              return;
+            }
             await github.rest.repos.createCommitStatus({
               owner, repo, sha: pr.head.sha, state: 'pending',
               context: process.env.STATUS_CONTEXT,
@@ -99,10 +106,10 @@ jobs:
       IS_FORK: ${{ needs.resolve.outputs.is_fork }}
       NPM_AUDIT_FLAGS: --json --audit-level=low --ignore-scripts --registry https://registry.npmjs.org/
     steps:
-      - name: Checkout tooling from the base branch
+      - name: Checkout tooling
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
         with:
-          ref: ${{ needs.resolve.outputs.base_sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || needs.resolve.outputs.base_sha }}
           path: tooling
           sparse-checkout: |
             .github/scripts/security
@@ -255,10 +262,10 @@ jobs:
       pull-requests: write
       statuses: write
     steps:
-      - name: Checkout tooling from the base branch
+      - name: Checkout tooling
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
         with:
-          ref: ${{ needs.resolve.outputs.base_sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || needs.resolve.outputs.base_sha }}
           sparse-checkout: .github/scripts/security
           persist-credentials: false
 
@@ -276,10 +283,11 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ANALYZE_RESULT: ${{ needs.analyze.result }}
           EXPECTED_DIGEST: ${{ needs.analyze.outputs.digest }}
+          TOOLING_SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || needs.resolve.outputs.base_sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/report"
           python3 .github/scripts/security/assemble_report.py \
-            --dir "$RUNNER_TEMP/report" --sha "$HEAD_SHA" --run-url "$RUN_URL" \
+            --dir "$RUNNER_TEMP/report" --sha "$HEAD_SHA" --tooling "$TOOLING_SHA" --run-url "$RUN_URL" \
             --analyze-result "$ANALYZE_RESULT" --expected-digest "$EXPECTED_DIGEST" \
             --out "$RUNNER_TEMP/comment.md" --full-out "$RUNNER_TEMP/full.md"
           if [ -f "$RUNNER_TEMP/full.md" ]; then cat "$RUNNER_TEMP/full.md"; else cat "$RUNNER_TEMP/comment.md"; fi >> "$GITHUB_STEP_SUMMARY"
