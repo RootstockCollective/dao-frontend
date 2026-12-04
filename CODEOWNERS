@@ -34,6 +34,17 @@
 /.npmrc                                         @RootstockCollective/collective
 /SECURITY.md                                    @RootstockCollective/collective
 /.workflow/                                     @RootstockCollective/collective
+/.vscode/                                       @RootstockCollective/collective
+/.devcontainer/                                 @RootstockCollective/collective
+/.idea/                                         @RootstockCollective/collective
+/.claude/                                       @RootstockCollective/collective
+/.cursor/                                       @RootstockCollective/collective
+/.cursorrules                                   @RootstockCollective/collective
+/.mcp.json                                      @RootstockCollective/collective
+AGENTS.md                                       @RootstockCollective/collective
+CLAUDE.md                                       @RootstockCollective/collective
+.prettierrc*                                    @RootstockCollective/collective
+prettier.config.*                               @RootstockCollective/collective
 
 # --- Dependencies and build configuration: collective ---
 /package.json                                   @RootstockCollective/collective
