@@ -15,8 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SEMGREP_VERSION: '1.184.0'
-  ZIZMOR_VERSION: '1.30.1'
   SCRIPTS: .github/scripts/security
   BASE_SHA: ${{ github.event.pull_request.base.sha }}
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -94,6 +92,7 @@ jobs:
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
+          version: 3.99.8@sha256:674b2f187620a19df77f44cf9a7d77efcc581a5662accef2f2739cbb46ba4a3a
           extra_args: --results=verified,unknown
 
   workflows:
@@ -102,15 +101,19 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Install zizmor
-        working-directory: ${{ runner.temp }}
-        run: pipx install "zizmor==${ZIZMOR_VERSION}"
-
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Install tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: -r "$GITHUB_WORKSPACE/.github/security/tools-requirements.txt"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
 
       - name: Workflow audit (new findings relative to base)
         run: |
@@ -130,15 +133,19 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Install Semgrep
-        working-directory: ${{ runner.temp }}
-        run: pipx install "semgrep==${SEMGREP_VERSION}"
-
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Install tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: -r "$GITHUB_WORKSPACE/.github/security/tools-requirements.txt"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
 
       - name: Semgrep project rules (blocking findings introduced by this PR)
         run: |
