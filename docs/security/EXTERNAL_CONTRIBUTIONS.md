@@ -36,7 +36,7 @@ The path policy is the file `.github/security/paths-policy.json`. It has two lis
 
 Workflow: `.github/workflows/security-validation.yml`.
 
-**Triggers.** A maintainer starts it with `workflow_dispatch` and the pull request number. For pull requests whose branch lives in this repository it also runs automatically on `pull_request`. For pull requests from forks the automatic run stops at the first job with a message, and the validation only happens when a maintainer dispatches it.
+**Triggers.** A maintainer starts it with `workflow_dispatch` and the pull request number. For pull requests whose branch lives in this repository it also runs automatically on `pull_request`. For pull requests from forks the automatic run is skipped, and the validation only happens when a maintainer dispatches it.
 
 **Output.** One comment on the pull request, updated in place on each run, and one commit status named `security-validation` on the validated commit. The status is `success` when no check reports `fail`.
 

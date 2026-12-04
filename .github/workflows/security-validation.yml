@@ -31,6 +31,7 @@ env:
 jobs:
   resolve:
     name: Resolve PR
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
@@ -68,12 +69,6 @@ jobs:
             core.setOutput('base_ref', pr.base.ref);
             core.setOutput('is_fork', String(isFork));
 
-            if (context.eventName === 'pull_request' && isFork) {
-              core.setFailed(
-                `PR #${pr.number} comes from a fork. A maintainer must review the diff and then run ` +
-                `"Security validation" manually with pr_number=${pr.number}.`);
-              return;
-            }
             if (pr.state !== 'open') {
               core.setFailed(`PR #${pr.number} is ${pr.state}; only open PRs are validated.`);
               return;
