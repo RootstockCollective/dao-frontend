@@ -17,7 +17,7 @@ services:
   # Separate database for user-generated data (likes, reactions, etc.)
   # This is intentionally separate from state-sync database
   dao-data-db:
-    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_USER: dao_data
       POSTGRES_PASSWORD: dao_data
