@@ -6,9 +6,7 @@ import type { Address } from 'viem'
 import { useAccount } from 'wagmi'
 
 import { communitiesMapByContract } from '@/app/communities/communityUtils'
-import { BoostedLabelKoto } from '@/app/communities/components'
 import { ImageDebris } from '@/app/communities/components/ImageDebris'
-import { useNFTBoosterContext } from '@/app/providers/NFT/BoosterContext'
 import { Button } from '@/components/Button'
 import { CopyButton } from '@/components/CopyButton'
 import { Divider } from '@/components/Divider'
@@ -36,8 +34,6 @@ export function CommunityInfoHeader({ address: nftAddress }: { address: Address 
     () => communitiesMapByContract[nftAddress.toLowerCase()],
     [nftAddress],
   )
-  const { isCampaignActive, boostData } = useNFTBoosterContext()
-  const showNFTBoost = isCampaignActive(nftAddress)
   const {
     isHidden: isAddToWalletButtonHidden,
     onAddToWallet,
@@ -104,21 +100,6 @@ export function CommunityInfoHeader({ address: nftAddress }: { address: Address 
               <Paragraph className="text-text-60 font-medium">Your badge ID</Paragraph>
               <Paragraph className="font-kk-topo">#{tokenId}</Paragraph>
             </div>
-          )}
-
-          {/* Boost label */}
-          {showNFTBoost && (
-            <BoostedLabelKoto
-              text={
-                <div>
-                  <Paragraph caps className="tracking-wider font-medium">
-                    {boostData?.boostPercentage ?? 0}% rewards boost
-                  </Paragraph>
-                  <Paragraph className="normal-case">Take it while it lasts!</Paragraph>
-                </div>
-              }
-              className="mt-6 w-full max-w-[441px]"
-            />
           )}
 
           {/* Eligibility requirements block */}

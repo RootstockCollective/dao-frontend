@@ -6,7 +6,6 @@ import { communitiesMapByContract } from '@/app/communities/communityUtils'
 import { HeroCommunitiesComponent, type HeroCommuntiesSectionProps } from '@/app/communities/components'
 import { ResponsiveCommunityItemHOC } from '@/app/communities/components/ResponsiveCommunityItemHOC'
 import { SectionContainer } from '@/app/communities/components/SectionContainer'
-import { useNFTBoosterContext } from '@/app/providers/NFT/BoosterContext'
 import { CardPlaceholder } from '@/components/loading-components'
 import { useCommunity } from '@/shared/hooks/useCommunity'
 
@@ -79,7 +78,6 @@ interface NftInfoProps {
 
 const NftInfo = ({ nftAddress, onFinishedLoading, defaultCommunityVariant = 'portrait' }: NftInfoProps) => {
   const data = useCommunity(nftAddress as Address)
-  const { isBoosted, isCampaignActive, boostData } = useNFTBoosterContext()
   const alreadyFinishedLoading = useRef(false)
 
   useEffect(() => {
@@ -103,9 +101,6 @@ const NftInfo = ({ nftAddress, onFinishedLoading, defaultCommunityVariant = 'por
         variant={defaultCommunityVariant}
         enableDebris
         specialPower={communitiesMapByContract[nftAddress].specialPower}
-        boostedPercentage={
-          isCampaignActive(nftAddress) && isBoosted ? (boostData?.boostPercentage ?? 0).toString() : undefined
-        }
       />
     )
   }

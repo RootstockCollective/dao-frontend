@@ -17,7 +17,6 @@ import { PostHogWalletSync } from '@/shared/walletConnection/PostHogWalletSync'
 
 import { AllocationsContextProvider } from '../collective-rewards/allocations/context'
 import { BuilderContextProviderWithPrices } from '../collective-rewards/user'
-import { BoosterProvider } from './NFT/BoosterContext'
 import { ReviewProposalProvider } from './ReviewProposalContext'
 
 interface Props {
@@ -106,17 +105,15 @@ export const ContextProviders = ({ children, initialState }: Props) => {
               <QueryClientProvider client={queryClient}>
                 <ConnectWalletProvider>
                   <BuilderContextProviderWithPrices>
-                    <BoosterProvider>
-                      <AllocationsContextProvider>
-                        <BalancesProvider>
-                          <TooltipProvider>
-                            <ReviewProposalProvider>
-                              <NavigationGuardProvider>{children}</NavigationGuardProvider>
-                            </ReviewProposalProvider>
-                          </TooltipProvider>
-                        </BalancesProvider>
-                      </AllocationsContextProvider>
-                    </BoosterProvider>
+                    <AllocationsContextProvider>
+                      <BalancesProvider>
+                        <TooltipProvider>
+                          <ReviewProposalProvider>
+                            <NavigationGuardProvider>{children}</NavigationGuardProvider>
+                          </ReviewProposalProvider>
+                        </TooltipProvider>
+                      </BalancesProvider>
+                    </AllocationsContextProvider>
                   </BuilderContextProviderWithPrices>
                 </ConnectWalletProvider>
               </QueryClientProvider>
