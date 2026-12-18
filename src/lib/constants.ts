@@ -111,7 +111,7 @@ export const TRIF = 'tRIF'
 export const STAKE_RIF_ROUTE = '/user?action=stake'
 
 export const GRANT_TOKEN_LIMITS = {
-  minAmount: 0.000001,
+  minAmount: 1,
   maxAmount: 999_999_999,
 }
 

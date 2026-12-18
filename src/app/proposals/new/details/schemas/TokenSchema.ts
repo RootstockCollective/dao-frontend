@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-import { RBTC, RIF, USDRIF } from '@/lib/constants'
+import { USDRIF } from '@/lib/constants'
 
-// list of available tokens
-export const SYMBOLS = [USDRIF, RIF, RBTC] as const
+// list of available tokens - grants can only be requested in USDRIF
+export const SYMBOLS = [USDRIF] as const
 export type TokenType = (typeof SYMBOLS)[number]
 
 // Constants for token field limits
