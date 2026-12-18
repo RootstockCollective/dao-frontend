@@ -654,19 +654,6 @@ A separate PostgreSQL database dedicated to user-generated data that is **not** 
 
 ---
 
-### GitHub Raw Content (NFT Boost Data)
-
-GitHub's raw content CDN is used to host NFT boost configuration data that determines staking multipliers for different NFT collections.
-
-**How it's used:**
-- Fetches NFT boost data from `https://raw.githubusercontent.com/RootstockCollective/dao-frontend/boost_data/{env}/nft_boost_data`.
-- Environment-specific paths: `/mainnet/`, `/dev/`, `/testnet.local/`.
-- Data determines which NFTs qualify for staking boosts and their multiplier values.
-
-**Key files:** `src/lib/constants.ts`
-
----
-
 ### Video Platforms (Embedded Media)
 
 The app extracts and embeds video content from multiple platforms found in Discourse proposal discussion threads.
@@ -1168,11 +1155,10 @@ GlobalErrorBoundary          ← Catches all errors
           └─ QueryClientProvider  ← Data fetching (needs Wagmi for contract calls)
               └─ ConnectWalletProvider
                   └─ BuilderContextProviderWithPrices
-                      └─ BoosterProvider
-                          └─ AllocationsContextProvider
-                              └─ BalancesProvider
-                                  └─ TooltipProvider
-                                      └─ {children}
+                      └─ AllocationsContextProvider
+                          └─ BalancesProvider
+                              └─ TooltipProvider
+                                  └─ {children}
 ```
 
 ## Design System / Theme

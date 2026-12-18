@@ -1,14 +1,10 @@
 import Image from 'next/image'
 
-import { BoostedLabel } from '@/app/communities/components/BoostedLabel'
-import { BoostedLabelKoto } from '@/app/communities/components/BoostedLabelKoto'
 import { CommunityItemButtonHandler } from '@/app/communities/components/CommunityItemButtonHandler'
 import { ImageDebris } from '@/app/communities/components/ImageDebris'
 import { Header, Paragraph } from '@/components/Typography'
 import { applyPinataImageOptions } from '@/lib/ipfs'
 import { cn } from '@/lib/utils'
-
-import { BoostedBox } from './components/BoostedBox'
 
 interface CommunityItemProps {
   leftImageSrc: string
@@ -20,13 +16,11 @@ interface CommunityItemProps {
   variant?: 'portrait' | 'landscape'
   enableDebris?: boolean
   specialPower?: string
-  boostedPercentage?: string
   isExternal?: boolean
 }
 
 /**
  * Server Component: Renders a community card as part of the static communities page.
- * Dynamic highlighting of the 'Boosted' state is achieved through lightweight client components.
  */
 
 export const CommunityItem = ({
@@ -38,7 +32,6 @@ export const CommunityItem = ({
   variant = 'landscape',
   enableDebris = false,
   specialPower,
-  boostedPercentage,
   isExternal,
 }: CommunityItemProps) => {
   const isExternalImage = leftImageSrc.startsWith('http')
@@ -46,7 +39,7 @@ export const CommunityItem = ({
     ? applyPinataImageOptions(leftImageSrc, { width: 269, height: 269, quality: 90 })
     : leftImageSrc
   return (
-    <BoostedBox nftAddress={nftAddress}>
+    <div className="overflow-hidden h-full">
       <div
         className={cn(
           'rounded h-full bg-bg-60 flex p-4 gap-2',
@@ -81,11 +74,9 @@ export const CommunityItem = ({
         <div className="flex gap-[20px] flex-col flex-1">
           {/* Title */}
           <div className={cn(variant === 'landscape' ? 'mt-[32px]' : 'mt-[16px]')}>
-            <BoostedLabel nftAddress={nftAddress}>
-              <Header variant="h3" caps className="wrap-break-words pt-[5px]">
-                {title}
-              </Header>
-            </BoostedLabel>
+            <Header variant="h3" caps className="wrap-break-words pt-[5px]">
+              {title}
+            </Header>
           </div>
           {specialPower && (
             <div>
@@ -93,7 +84,6 @@ export const CommunityItem = ({
               <Header className="text-[20px]">{specialPower}</Header>
             </div>
           )}
-          {boostedPercentage && <BoostedLabelKoto text={`${boostedPercentage}% REWARDS BOOST`} />}
           {/* Description */}
           <Paragraph className="hidden md:block">{description}</Paragraph>
           {/* Learn more */}
@@ -105,6 +95,6 @@ export const CommunityItem = ({
           />
         </div>
       </div>
-    </BoostedBox>
+    </div>
   )
 }
