@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GET } from './route'
+import { GET, HEAD } from './route'
 
 vi.mock('@/app/user/Balances/actions', () => ({
   fetchPrices: vi.fn(),
@@ -127,5 +127,17 @@ describe('GET /api/staking/v1/addresses/[address]/history/csv', () => {
       error: 'Internal server error',
       errorId: expect.any(String),
     })
+  })
+})
+
+describe('HEAD /api/staking/v1/addresses/[address]/history/csv', () => {
+  it('answers without a body and without reading the history', () => {
+    const res = HEAD()
+
+    expect(res.status).toBe(200)
+    expect(res.body).toBeNull()
+    expect(res.headers.get('Content-Type')).toContain('text/csv')
+    expect(mockResolvePlan).not.toHaveBeenCalled()
+    expect(mockGetStakingHistoryFromDB).not.toHaveBeenCalled()
   })
 })

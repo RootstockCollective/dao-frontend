@@ -255,3 +255,12 @@ export async function GET(req: NextRequest, context: { params: Promise<{ address
     return handleApiError(err, 'staking history CSV route', { route: ROUTE })
   }
 }
+
+export function HEAD() {
+  return new Response(null, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Cache-Control': 'no-cache',
+    },
+  })
+}
