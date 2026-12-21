@@ -1,5 +1,5 @@
 # ---------- shared base ----------
-FROM node:24.22.1-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS base
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 
 WORKDIR /app
 
@@ -53,7 +53,7 @@ FROM base AS prod-deps
 RUN npm ci --omit=dev --ignore-scripts --verbose
 
 # ---------- stage 3: runner ----------
-FROM node:24.22.1-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS runner
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 
 WORKDIR /app
 
