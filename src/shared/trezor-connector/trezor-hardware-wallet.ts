@@ -7,6 +7,12 @@ type Address = `0x${string}`
 type GetAddressFunction = (address: string) => Address
 
 /**
+ * Pending or finished `TrezorConnect.init()`. TrezorConnect is a module singleton, so this is shared by every
+ * wallet instance: two concurrent init() calls race, and one of them rejects instead of falling back to Suite Web.
+ */
+let trezorConnectReady: Promise<void> | undefined
+
+/**
  * TrezorHardwareWallet class provides core integration with Trezor hardware wallets
  * following EIP-6963 standard for wallet discovery
  */
@@ -37,7 +43,7 @@ export class TrezorHardwareWallet {
   /** Current blockchain chain ID */
   private currentChainId: number | undefined = undefined
 
-  /** Initialization status flag */
+  /** Whether setup() has run (provider announced). TrezorConnect is initialized separately, on first use */
   private isInitialized: boolean = false
 
   /** Flag to control logging behavior */
@@ -106,43 +112,57 @@ export class TrezorHardwareWallet {
   }
 
   /**
-   * Sets up the Trezor connector and initializes TrezorConnect
+   * Sets up the Trezor connector. Runs on page load for every visitor, so it only announces the provider;
+   * TrezorConnect itself is initialized on first use, see {@link ensureTrezorConnect}.
    * @returns Promise that resolves when setup is complete
    */
   async setup(): Promise<void> {
     this.log('[Trezor] Setting up wallet')
 
-    try {
-      await TrezorConnect.init({
-        lazyLoad: true,
-        manifest: {
-          email: this.email,
-          appUrl: this.appUrl,
-          appName: 'Trezor Hardware Wallet',
-        },
-      })
+    this.isInitialized = true
 
-      this.isInitialized = true
-      this.log('[Trezor] TrezorConnect initialized successfully')
+    if (typeof window !== 'undefined') {
+      this.announceProvider()
 
-      if (typeof window !== 'undefined') {
+      const handleProviderRequest = () => {
+        this.log('[Trezor] Responding to EIP-6963 provider request')
         this.announceProvider()
-
-        const handleProviderRequest = () => {
-          this.log('[Trezor] Responding to EIP-6963 provider request')
-          this.announceProvider()
-        }
-
-        window.addEventListener('eip6963:requestProvider', handleProviderRequest)
-
-        // return () => {
-        //   window.removeEventListener('eip6963:requestProvider', handleProviderRequest)
-        // }
       }
-    } catch (error) {
-      this.logError('[Trezor] Failed to initialize TrezorConnect:', error)
-      throw error
+
+      window.addEventListener('eip6963:requestProvider', handleProviderRequest)
+
+      // return () => {
+      //   window.removeEventListener('eip6963:requestProvider', handleProviderRequest)
+      // }
     }
+  }
+
+  /**
+   * Initializes TrezorConnect once, the first time the device is needed.
+   *
+   * Connect 10 has no `lazyLoad`: init() itself opens the connection to Trezor Suite (a local WebSocket to
+   * Suite desktop, falling back to the Suite Web popup), so it must not run for visitors who never pick Trezor.
+   * A failed init is forgotten so the next attempt can retry.
+   */
+  private ensureTrezorConnect(): Promise<void> {
+    trezorConnectReady ??= TrezorConnect.init({
+      manifest: {
+        email: this.email,
+        appUrl: this.appUrl,
+        appName: 'Trezor Hardware Wallet',
+      },
+    }).then(
+      () => {
+        this.log('[Trezor] TrezorConnect initialized successfully')
+      },
+      error => {
+        trezorConnectReady = undefined
+        this.logError('[Trezor] Failed to initialize TrezorConnect:', error)
+        throw error
+      },
+    )
+
+    return trezorConnectReady
   }
 
   /**
@@ -204,21 +224,22 @@ export class TrezorHardwareWallet {
     }
 
     try {
+      await this.ensureTrezorConnect()
+
       this.log('[Trezor] getAccounts: Attempting to retrieve address from ethereumGetAddress')
       const result = await TrezorConnect.ethereumGetAddress({
         path: this.derivationPath,
         showOnTrezor: false,
       })
-      this.log('[Trezor] getAccounts Payload: ', result.payload)
+      this.log('[Trezor] getAccounts result: ', result.success ? result.payload : result.error)
       if (result.success && result.payload.address && result.payload.address.length > 0) {
         this.currentAddress = this.getAddress(result.payload.address)
         this.log('[Trezor] Retrieved address:', this.currentAddress)
         return [this.currentAddress]
       } else {
-        this.log('[Trezor] Failed to get address:', 'error' in result.payload ? result.payload.error : result)
-        throw new Error(
-          'error' in result.payload ? result.payload.error : 'An error occurred while getting account.',
-        )
+        const message = result.success ? 'An error occurred while getting account.' : result.error.message
+        this.log('[Trezor] Failed to get address:', message)
+        throw new Error(message)
       }
     } catch (error) {
       const errorMessage = typeof error === 'string' ? error : String(error)
@@ -399,6 +420,8 @@ export class TrezorHardwareWallet {
 
       this.log('[Trezor] Gas parameters:', { nonce, gasPrice, estimatedGas })
 
+      await this.ensureTrezorConnect()
+
       // Sign transaction with Trezor
       const result = await TrezorConnect.ethereumSignTransaction({
         path: this.derivationPath,
@@ -414,8 +437,8 @@ export class TrezorHardwareWallet {
       })
 
       if (!result.success) {
-        this.logError('[Trezor] Transaction signing failed:', result.payload.error)
-        throw new Error(result.payload.error || 'Transaction signing failed')
+        this.logError('[Trezor] Transaction signing failed:', result.error)
+        throw new Error(result.error.message || 'Transaction signing failed')
       }
 
       this.log('[Trezor] Transaction signed successfully')
