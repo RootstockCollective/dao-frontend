@@ -58,7 +58,7 @@
     "@uiw/react-md-editor": "4.0.11",
     "big.js": "^6.2.2",
     "clsx": "^2.1.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.2",
     "dotenv": "^17.2.3",
     "graphql": "16.12.0",
     "html-react-parser": "5.2.7",
@@ -148,14 +148,23 @@
   },
   "overrides": {
     "elliptic": "6.6.1",
-    "minimatch": "10.2.3",
+    "minimatch": "11.0.20",
     "next-navigation-guard": {
       "next": "$next"
     },
     "@reown/appkit-adapter-wagmi": {
       "@wagmi/connectors": "6.2.0"
     },
-    "axios": "1.21.0"
+    "axios": "1.21.0",
+    "bn.js@4.11.6": "4.12.5",
+    "effect": "3.22.6",
+    "protobufjs": "7.6.6",
+    "qs": "6.17.2",
+    "semver@7.7.2": "7.8.6",
+    "ws@8.18.0": "8.23.4",
+    "toml": "5.0.1",
+    "deepmerge-ts": "8.0.3",
+    "tinypool": "2.2.0"
   },
   "lint-staged": {
     "*.{ts,tsx}": "eslint --fix"
