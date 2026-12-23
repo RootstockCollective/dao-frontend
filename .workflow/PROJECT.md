@@ -603,10 +603,10 @@ IceCreamSwap is a DEX deployed on Rootstock. It serves as an alternative swap pr
 RNS is the Rootstock equivalent of ENS (Ethereum Name Service). It maps human-readable `.rsk` domain names to Rootstock addresses.
 
 **How it's used:**
-- Resolves `.rsk` domain names to addresses via `resolveRnsDomain()` using the `@rsksmart/rns-sdk` package.
+- Resolves `.rsk` domain names to addresses via `resolveRnsDomain()`, which calls `/api/rns/resolve/[name]`; the server reads the RNS contracts with viem (`src/lib/rns.server.ts`).
 - `isRnsDomain()` validates whether an input string is a `.rsk` domain.
 - Used in address input fields — users can type `alice.rsk` instead of a hex address.
-- Also queries Blockscout's address API to look up reverse ENS names for display.
+- Looks up the name of an address via `getEnsDomainName()` → `/api/rns/[address]`: the RNS reverse record, verified forward, with Blockscout's address API only as a fallback.
 - Integrated into form validation via `useFormAddressResolution` hook.
 
 **Contracts:**

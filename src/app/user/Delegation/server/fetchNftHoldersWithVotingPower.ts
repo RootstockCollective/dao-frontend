@@ -1,14 +1,14 @@
 'use server'
 
 import { unstable_cache } from 'next/cache'
-import { formatEther } from 'viem'
+import { type Address, formatEther } from 'viem'
 
 import { isDeniedDelegate } from '@/app/delegate/lib/utils'
 import { fetchNftHoldersOfAddress } from '@/app/user/Balances/actions'
 import Big from '@/lib/big'
 import { OG_CONTRIBUTORS_NFT_ADDRESS } from '@/lib/constants'
 import { stRif } from '@/lib/contracts'
-import { resolveRnsDomain } from '@/lib/rns'
+import { resolveAddressToName } from '@/lib/rns.server'
 import { publicClient } from '@/lib/viemPublicClient'
 
 async function fetchNftHoldersShepherds() {
@@ -26,15 +26,13 @@ async function fetchNftHoldersShepherds() {
   )
   return await Promise.all(
     Object.values(holdersToUse).map(async holder => {
-      try {
-        let rns = holder.ens_domain_name
-        if (!rns) {
-          rns = await resolveRnsDomain(holder.owner)
-        }
-        return { address: holder.owner, RNS: rns, imageIpfs: holder.image_url }
-      } catch {
-        return { address: holder.owner, RNS: null, imageIpfs: holder.image_url }
-      }
+      // Not `holder.ens_domain_name` as is: Blockscout's list name is unverified. The lookup asks RNS
+      // first and never throws. The list name is handed over as the Blockscout fallback, so no holder
+      // costs a second Blockscout request for an answer this list already carries.
+      const { name } = await resolveAddressToName(holder.owner as Address, {
+        blockscoutName: holder.ens_domain_name ?? null,
+      })
+      return { address: holder.owner, RNS: name, imageIpfs: holder.image_url }
     }),
   )
 }

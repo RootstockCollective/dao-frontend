@@ -36,6 +36,8 @@ vi.mock('@/lib/constants', async importOriginal => ({
   DELEGATES_DENYLIST: [DENIED.toLowerCase(), DOMAIN],
 }))
 vi.mock('@/lib/rns', () => ({
+  getEnsDomainName: (address: string) =>
+    Promise.resolve(address === '0x' + '4'.repeat(40) ? 'jesse.rsk' : undefined),
   resolveRnsDomain: (domain: string) => {
     if (domain === 'slow.rsk') return SLOW
     return Promise.resolve(domain === 'alias.rsk' ? DENIED : '0x' + '1'.repeat(40))
@@ -177,6 +179,15 @@ describe('DelegatesContainer denylist', () => {
     await typeDelegate('puddii.rsk')
 
     expect(screen.getByText(/RNS Valid!/)).toBeInTheDocument()
+  })
+
+  it('hands over the name of a typed address, so the confirmation can show both', async () => {
+    const typed = '0x' + '4'.repeat(40)
+    const onDelegate = await typeDelegate(typed)
+
+    fireEvent.click(screen.getByTestId('delegateButton'))
+
+    expect(onDelegate).toHaveBeenCalledWith(typed, 'jesse.rsk')
   })
 
   it('ignores an RNS lookup that finishes after the input was replaced', async () => {

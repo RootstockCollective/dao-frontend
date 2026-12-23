@@ -3,8 +3,7 @@ import { Address } from 'viem'
 import { Button } from '@/components/Button'
 import { IpfsAvatar } from '@/components/IpfsAvatar'
 import { Modal } from '@/components/Modal'
-import { Header, Paragraph } from '@/components/Typography'
-import { shortAddress } from '@/lib/utils'
+import { Paragraph } from '@/components/Typography'
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop'
 
 interface Props {
@@ -47,13 +46,16 @@ export const DelegateModal = ({
           <IpfsAvatar imageIpfs={imageIpfs} address={address} name={name} size={88} />
         </div>
         <div className="flex flex-col items-center">
-          {name ? (
-            <Paragraph className="text-bg-100">{name}</Paragraph>
-          ) : (
-            <Header className="text-bg-100" variant="h2">
-              {shortAddress(address)}
-            </Header>
-          )}
+          {name && <Paragraph className="text-bg-100 text-center break-all">{name}</Paragraph>}
+          {/* Always shown, and in full: names can look alike, and a shortened address hides the part
+              an impostor would not bother to match. */}
+          <Paragraph
+            className="text-bg-100 text-center break-all"
+            variant="body-xs"
+            data-testid="delegateModalAddress"
+          >
+            {address}
+          </Paragraph>
           <Paragraph className="text-bg-40" variant="body-xs">
             {since}
           </Paragraph>

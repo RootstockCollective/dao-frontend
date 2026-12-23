@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DelegatesContainer } from './DelegatesContainer'
 
 const mocks = vi.hoisted(() => ({ resolveRnsDomain: vi.fn() }))
-vi.mock('@/lib/rns', () => ({ resolveRnsDomain: (d: string) => mocks.resolveRnsDomain(d) }))
+vi.mock('@/lib/rns', () => ({
+  getEnsDomainName: () => Promise.resolve(undefined),
+  resolveRnsDomain: (d: string) => mocks.resolveRnsDomain(d),
+}))
 vi.mock('@/app/user/Delegation/hooks/useNftHoldersWithVotingPower', () => ({
   useNftHoldersWithVotingPower: () => ({ nftHolders: [], totalDelegatedVotes: undefined, refetch: vi.fn() }),
 }))
