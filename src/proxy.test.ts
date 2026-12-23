@@ -142,6 +142,24 @@ describe('proxy', () => {
       })
     })
 
+    it('applies the RNS resolve limit to a name lookup', () => {
+      mockedCheckRateLimit.mockReturnValue(allowedResult(60, 59))
+
+      proxy(createRequest('/api/rns/resolve/alice.rsk'))
+
+      expect(mockedCheckRateLimit).toHaveBeenCalledWith(expect.any(String), 'rns_resolve', {
+        limit: 60,
+        windowMs: 60_000,
+      })
+    })
+
+    it('leaves the cached address-to-name route without a limit', () => {
+      const response = proxy(createRequest('/api/rns/0xabcdef0123456789abcdef0123456789abcdef01'))
+
+      expect(response.status).toBe(200)
+      expect(mockedCheckRateLimit).not.toHaveBeenCalled()
+    })
+
     it('does not match a path that only starts with the gauges prefix text', () => {
       const response = proxy(createRequest('/api/gaugesX'))
 
@@ -277,6 +295,7 @@ describe('proxy', () => {
       '/api/backers',
       '/api/builders',
       '/api/allocations/daily',
+      '/api/rns/resolve/alice.rsk',
       '/ingest/e',
       '/monitoring',
     ])('runs on %s', url => {
@@ -285,6 +304,7 @@ describe('proxy', () => {
 
     it.each([
       '/api/like',
+      '/api/rns/0xabcdef0123456789abcdef0123456789abcdef01',
       '/_next/static/chunks/main.js',
       '/_next/image',
       '/images/logo.png',

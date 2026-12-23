@@ -24,6 +24,8 @@ const CYCLES_RATE_LIMIT: RouteRateLimitConfig = { prefix: 'cycles', limit: 120, 
  */
 const DB_READ_RATE_LIMIT: RouteRateLimitConfig = { prefix: 'db_read', limit: 120, windowMs: 60_000 }
 
+const RNS_RESOLVE_RATE_LIMIT: RouteRateLimitConfig = { prefix: 'rns_resolve', limit: 60, windowMs: 60_000 }
+
 const RATE_LIMIT_CONFIGS: Record<string, RouteRateLimitConfig> = {
   '/api/auth/challenge': { prefix: 'auth_challenge', limit: 5, windowMs: 60_000 },
   '/api/auth/login': { prefix: 'auth_login', limit: 5, windowMs: 60_000 },
@@ -47,6 +49,7 @@ const PREFIX_RATE_LIMIT_CONFIGS: { pathPrefix: string; config: RouteRateLimitCon
   { pathPrefix: '/api/cycles/', config: CYCLES_RATE_LIMIT },
   { pathPrefix: '/api/backers/', config: DB_READ_RATE_LIMIT },
   { pathPrefix: '/api/allocations/', config: DB_READ_RATE_LIMIT },
+  { pathPrefix: '/api/rns/resolve/', config: RNS_RESOLVE_RATE_LIMIT },
 ]
 
 function resolveRateLimitConfig(pathname: string): RouteRateLimitConfig | undefined {
@@ -184,6 +187,7 @@ export const config = {
     '/api/backers/:path*',
     '/api/builders',
     '/api/allocations/:path*',
+    '/api/rns/resolve/:path*',
     '/ingest/:path*',
     '/monitoring',
     {

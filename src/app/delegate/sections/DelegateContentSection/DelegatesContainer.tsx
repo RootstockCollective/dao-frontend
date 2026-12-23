@@ -16,6 +16,7 @@ import { Button } from '@/components/Button'
 import { CloseIconKoto } from '@/components/Icons'
 import { NewPopover } from '@/components/NewPopover'
 import { Paragraph, Span } from '@/components/Typography'
+import { getEnsDomainName } from '@/lib/rns'
 import { cn } from '@/lib/utils'
 import { useIsDesktop } from '@/shared/hooks/useIsDesktop'
 
@@ -106,11 +107,16 @@ export const DelegatesContainer = ({ hasOtherDelegatee, isClosable, onDelegate, 
         draft.statusMessage = 'Valid RNS domain'
       })
     } else {
+      // Looked up before the address is accepted, so the confirmation modal never opens without a
+      // name it was about to receive. No name is normal: the address alone is shown then.
+      setStatus('pending', 'Looking up RNS name...')
+      const name = await getEnsDomainName(userInput).catch(() => {})
+
       applyIfCurrent(draft => {
         draft.status = 'valid'
         draft.statusMessage = ''
         draft.address = userInput
-        draft.rns = ''
+        draft.rns = name ?? ''
       })
     }
   }, [])

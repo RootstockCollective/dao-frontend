@@ -1,8 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { logger } from '@/lib/logger'
+import { resolveAddressToName } from '@/lib/rns.server'
 
 import { GET } from './route'
 
-vi.mock('@/lib/constants', () => ({ CHAIN_ID: '30' }))
+const cacheConfig = vi.hoisted(() => ({ options: undefined as unknown }))
+
+// Run the cached function straight through, and remember how it was configured
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown, _keys: unknown, options: unknown) => {
+    cacheConfig.options = options
+    return fn
+  },
+}))
+vi.mock('@/lib/rns.server', () => ({ resolveAddressToName: vi.fn() }))
 vi.mock('@/lib/logger', () => {
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), child: vi.fn(() => log) }
   return { logger: log }
@@ -15,35 +27,20 @@ const call = (address: string) =>
     params: Promise.resolve({ address }),
   })
 
-const calledUrl = () => new URL((global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][0])
-
 describe('GET /api/rns/[address]', () => {
-  const originalFetch = global.fetch
-  const originalEnv = { ...process.env }
-
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_BLOCKSCOUT_URL = 'https://rootstock.blockscout.test'
-    delete process.env.BLOCKSCOUT_API_KEY
+    vi.mocked(resolveAddressToName).mockReset()
   })
 
-  afterEach(() => {
-    global.fetch = originalFetch
-    process.env = { ...originalEnv }
-  })
-
-  it('rejects a malformed address before touching Blockscout', async () => {
-    global.fetch = vi.fn()
-
+  it('rejects a malformed address before resolving anything', async () => {
     const response = await call('not-an-address')
 
     expect(response.status).toBe(400)
-    expect(global.fetch).not.toHaveBeenCalled()
+    expect(resolveAddressToName).not.toHaveBeenCalled()
   })
 
   it('returns the resolved domain name', async () => {
-    global.fetch = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ ens_domain_name: 'alice.rsk' }), { status: 200 }))
+    vi.mocked(resolveAddressToName).mockResolvedValue({ name: 'alice.rsk', degraded: false })
 
     const response = await call(ADDRESS)
 
@@ -52,13 +49,7 @@ describe('GET /api/rns/[address]', () => {
   })
 
   it('reports an address with no domain as null rather than an error', async () => {
-    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }))
-
-    await expect((await call(ADDRESS)).json()).resolves.toEqual({ ens_domain_name: null })
-  })
-
-  it('treats an unknown address (404 upstream) as no domain', async () => {
-    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 404 }))
+    vi.mocked(resolveAddressToName).mockResolvedValue({ name: null, degraded: false })
 
     const response = await call(ADDRESS)
 
@@ -66,31 +57,56 @@ describe('GET /api/rns/[address]', () => {
     await expect(response.json()).resolves.toEqual({ ens_domain_name: null })
   })
 
-  it('passes upstream rate limiting through as a retryable 503', async () => {
-    global.fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 429 }))
+  it('looks the address up in lowercase, so every casing shares one cache entry', async () => {
+    vi.mocked(resolveAddressToName).mockResolvedValue({ name: null, degraded: false })
+
+    await call('0xA7671BD525F529B60BF9F6C28FBE5D64F2CD0D73')
+
+    expect(resolveAddressToName).toHaveBeenCalledWith(ADDRESS)
+  })
+
+  it('answers a degraded lookup but keeps it out of every cache', async () => {
+    // e.g. Blockscout failed: the null is not "this address has no name", so it must not stick
+    vi.mocked(resolveAddressToName).mockResolvedValue({ name: null, degraded: true })
 
     const response = await call(ADDRESS)
 
-    // Not flattened to a 500: the caller should back off and retry, not treat it as broken.
-    expect(response.status).toBe(503)
-    expect(response.headers.get('Retry-After')).toBe('5')
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual({ ens_domain_name: null })
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
 
-  it('keeps the key server-side and sends it upstream when configured', async () => {
-    process.env.BLOCKSCOUT_API_KEY = 'proapi_secret'
-    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }))
+  it('still returns the name a degraded lookup found, uncached', async () => {
+    // RNS was unreachable but Blockscout answered
+    vi.mocked(resolveAddressToName).mockResolvedValue({ name: 'bob.rsk', degraded: true })
 
-    await call(ADDRESS)
+    const response = await call(ADDRESS)
 
-    const url = calledUrl()
-    // REST v2 on the PRO API puts the chain in the path, unlike the RPC style.
-    expect(url.origin).toBe('https://api.blockscout.com')
-    expect(url.pathname).toBe(`/30/api/v2/addresses/${ADDRESS}`)
-    expect(url.searchParams.get('apikey')).toBeNull()
-    const init = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit
-    expect(new Headers(init.headers).get('authorization')).toBe('Bearer proapi_secret')
-    // The per-address cache survives the header: Next only drops caching for auth'd fetches
-    // without an explicit revalidate.
-    expect(init.next).toEqual({ revalidate: expect.any(Number) })
+    await expect(response.json()).resolves.toEqual({ ens_domain_name: 'bob.rsk' })
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+  })
+
+  it('does not mark a complete lookup as uncacheable', async () => {
+    vi.mocked(resolveAddressToName).mockResolvedValue({ name: 'alice.rsk', degraded: false })
+
+    const response = await call(ADDRESS)
+
+    expect(response.headers.get('Cache-Control')).toBeNull()
+  })
+
+  it('answers "no name" and logs when something unexpected throws', async () => {
+    vi.mocked(resolveAddressToName).mockRejectedValue(new Error('boom'))
+
+    const response = await call(ADDRESS)
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual({ ens_domain_name: null })
+    // That answer comes from a failure, so it must never be cached
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(logger.child({}).error).toHaveBeenCalled()
+  })
+
+  it('caches names for one hour', () => {
+    expect(cacheConfig.options).toEqual({ revalidate: 3600 })
   })
 })

@@ -1,33 +1,52 @@
+import { unstable_cache } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
+import type { Address } from 'viem'
 
-import { handleApiError } from '@/app/api/utils/helpers'
+import { logApiError } from '@/app/api/utils/helpers'
 import { AddressSchema } from '@/app/api/utils/validators'
-import { buildBlockscoutRestRequest } from '@/lib/blockscout/blockscout-api'
+import { resolveAddressToName } from '@/lib/rns.server'
 
 /**
- * Domain lookups are close to immutable and shared by every visitor, so a long window costs one
- * upstream call per address per hour instead of one per browser per 30 seconds.
+ * Names are close to immutable and shared by every visitor, so a long window costs one RNS lookup
+ * (plus a Blockscout call when RNS has no name) per address per hour instead of one per browser
+ * per 30 seconds.
  */
-export const revalidate = 3600
+const REVALIDATE_SECONDS = 3600
 
-interface BlockscoutAddressResponse {
-  ens_domain_name?: string | null
+/**
+ * Thrown from inside the cached function to keep a degraded result out of the cache: `unstable_cache`
+ * stores whatever the function returns but never a thrown error. The route catches it and still
+ * answers with the name it carries.
+ */
+class DegradedLookup extends Error {
+  constructor(readonly resolvedName: string | null) {
+    super('RNS lookup degraded: not cached')
+  }
 }
 
+const getCachedName = unstable_cache(
+  async (address: Address) => {
+    const { name, degraded } = await resolveAddressToName(address)
+    // A lookup that failed along the way must not stick as "no name" for the whole window
+    if (degraded) throw new DegradedLookup(name)
+    // (a thrown error is never cached, a returned value is)
+    return name
+  },
+  ['rns-address-name'],
+  { revalidate: REVALIDATE_SECONDS },
+)
+
 /**
- * GET `/api/rns/:address` — resolves an address to its RNS/ENS domain name.
+ * GET `/api/rns/:address` — resolves an address to the domain name to show for it.
  *
  * @remarks
- * This exists because the browser cannot call Blockscout directly any more. The per-instance API
- * is deprecated and its public endpoint rate-limits to roughly 10 requests per 16-minute window per
- * IP; the replacement PRO API needs an API key, and a key reachable from the browser is a leaked
- * key. So the call is made here, server-side, where `BLOCKSCOUT_API_KEY` stays private.
+ * RNS is asked first and Blockscout only as a fallback (see `resolveAddressToName`). The calls happen
+ * here, server-side, so the browser never talks to the RPC or Blockscout and `BLOCKSCOUT_API_KEY`
+ * stays private.
  *
- * Caching it centrally is a bonus rather than the motive: `getEnsDomainName` still keeps its
- * 30-second `localStorage` entry per visitor, but that cache is per browser and shares nothing.
- *
- * @returns `{ ens_domain_name: string | null }`. A missing name is `null`, not an error — an
- *   address with no domain is the normal case, and the caller renders the raw address for it.
+ * @returns `{ ens_domain_name: string | null }`. A missing name is `null`, not an error — an address
+ *   with no domain is the normal case, and the caller renders the raw address for it. The only
+ *   error is a malformed address (400).
  */
 export async function GET(
   _req: NextRequest,
@@ -41,25 +60,20 @@ export async function GET(
   }
 
   try {
-    const { url, headers } = buildBlockscoutRestRequest(`addresses/${parsed.data}`)
-    const response = await fetch(url, { headers, next: { revalidate } })
-
-    // Blockscout answers 404 for an address it has never seen, which is not an error for us.
-    if (response.status === 404) {
-      return NextResponse.json({ ens_domain_name: null })
-    }
-
-    if (!response.ok) {
+    // Lowercase so the same address in any casing shares one cache entry
+    const name = await getCachedName(parsed.data.toLowerCase() as Address)
+    return NextResponse.json({ ens_domain_name: name })
+  } catch (err) {
+    // A degraded lookup is expected: answer with what it found, but keep that answer out of every cache
+    if (err instanceof DegradedLookup) {
       return NextResponse.json(
-        { error: 'Failed to resolve domain name' },
-        // Pass the upstream's own retryability through instead of flattening it to a 500.
-        { status: response.status === 429 ? 503 : 502, headers: { 'Retry-After': '5' } },
+        { ens_domain_name: err.resolvedName },
+        { headers: { 'Cache-Control': 'no-store' } },
       )
     }
-
-    const data = (await response.json()) as BlockscoutAddressResponse
-    return NextResponse.json({ ens_domain_name: data?.ens_domain_name ?? null })
-  } catch (err) {
-    return handleApiError(err, 'rns address resolution')
+    // `resolveAddressToName` never throws, so anything else is a bug. Log it, but still answer
+    // "no name" so the page shows the address and carries on.
+    logApiError(err, 'rns address resolution', { address: parsed.data })
+    return NextResponse.json({ ens_domain_name: null }, { headers: { 'Cache-Control': 'no-store' } })
   }
 }

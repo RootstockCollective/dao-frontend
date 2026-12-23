@@ -1,12 +1,35 @@
-import { AddrResolver } from '@rsksmart/rns-sdk'
+import { isAddress } from 'viem'
 
-import { NODE_URL, RNS_REGISTRY_ADDRESS } from '@/lib/constants'
+/**
+ * Builds the name under which RNS stores the reverse record of an address:
+ * `<address without 0x, lowercase>.addr.reverse`.
+ *
+ * @remarks
+ * Lowercase is mandatory: namehash is case-sensitive, so a differently-cased string points to a node
+ * that does not exist and the lookup would silently look like "no reverse record".
+ *
+ * @throws If `address` is not a valid address.
+ */
+export const getReverseString = (address: string): string => {
+  if (!isAddress(address, { strict: false })) {
+    throw new Error(`Invalid address: ${address}`)
+  }
+  return `${address.slice(2).toLowerCase()}.addr.reverse`
+}
 
-export const resolveRnsDomain = async (domain: string) => {
-  const addrResolver = new AddrResolver(RNS_REGISTRY_ADDRESS, NODE_URL as string)
+/**
+ * Resolves a `.rsk` name to an address, via our own `/api/rns/resolve/:name` route, so the browser
+ * never talks to the RPC itself.
+ *
+ * @returns The address, or `null` when the name points nowhere.
+ * @throws When the lookup itself fails, which must not read as "this name does not exist".
+ */
+export const resolveRnsDomain = async (domain: string): Promise<string | null> => {
   try {
-    const addr = await addrResolver.addr(domain)
-    return addr
+    const response = await fetch(`/api/rns/resolve/${encodeURIComponent(domain)}`)
+    if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
+    const { address } = (await response.json()) as { address: string | null }
+    return address
   } catch {
     throw new Error('Error resolving RNS domain')
   }
