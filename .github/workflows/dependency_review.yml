@@ -19,3 +19,5 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: true
+          # mcp is installed by semgrep, which does not use its OAuth client. Remove when semgrep updates mcp.
+          allow-ghsas: GHSA-qx49-fqc8-xw99

@@ -4,10 +4,13 @@ name: Unit tests
 # GitHub Actions caches are scoped by branch. A workflow run can restore
 # caches from its own branch AND the default branch (main), but NOT from
 # other feature branches. Caches created on a feature branch are only
-# available to that branch. The push trigger already covers main, so
-# caches are seeded on the default branch automatically.
+# available to that branch. This is why we run on push-to-main: it seeds
+# caches on the default branch so every new PR branch starts with a warm
+# cache instead of a cold miss.
 on:
+  pull_request:
   push:
+    branches: [main, develop]
   # Allows manually re-seeding caches from the Actions tab (e.g. after a deps update).
   workflow_dispatch:
 
@@ -20,6 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 #v6.2.0

@@ -1,12 +1,9 @@
 name: Deploy to Amazon EKS (dev)
 # Deploys to: https://dev.app.rootstockcollective.xyz/
-# Triggers when a branch is merged into main
+# Runs only when started manually from the Actions tab
 # Uses the `.env.dev` env file
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       replicas:

@@ -1,12 +1,9 @@
 name: Deploy to Amazon EKS (dao-qa)
 # Deploys to: https://qa.dao.rootstockcollective.xyz/
-# Triggers when a branch is merged into dao-qa
+# Runs only when started manually from the Actions tab
 # Uses the `.env.dao.qa` env file
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       replicas:
